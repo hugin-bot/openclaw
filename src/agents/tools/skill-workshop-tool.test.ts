@@ -130,6 +130,57 @@ describe("skill_workshop tool", () => {
     ).resolves.toMatchObject({ details: { proposals: [] } });
   });
 
+  it("counts only pending proposals against maxPending and agrees with pending list output", async () => {
+    const workspaceDir = await tempDirs.make("openclaw-skill-workshop-pending-limit-");
+    const tool = createSkillWorkshopTool({
+      workspaceDir,
+      config: { skills: { workshop: { maxPending: 1 } } },
+    });
+
+    const quarantinedCandidate = await tool.execute("call-create-quarantined", {
+      action: "create",
+      name: "Quarantined History",
+      description: "Preserve terminal proposal history",
+      proposal_content: "# Quarantined History\n\nKeep this terminal record.\n",
+    });
+    await tool.execute("call-quarantine", {
+      action: "quarantine",
+      proposal_id: (quarantinedCandidate.details as { id: string }).id,
+      reason: "terminal history fixture",
+    });
+
+    await expect(
+      tool.execute("call-list-empty-pending", { action: "list", status: "pending" }),
+    ).resolves.toMatchObject({ details: { proposals: [] } });
+
+    const pendingCandidate = await tool.execute("call-create-pending", {
+      action: "create",
+      name: "Pending Backlog",
+      description: "Represent active proposal backlog",
+      proposal_content: "# Pending Backlog\n\nReview this active proposal.\n",
+    });
+    await expect(
+      tool.execute("call-list-one-pending", { action: "list", status: "pending" }),
+    ).resolves.toMatchObject({
+      details: { proposals: [{ id: (pendingCandidate.details as { id: string }).id }] },
+    });
+
+    await expect(
+      tool.execute("call-create-over-limit", {
+        action: "create",
+        name: "Blocked Backlog",
+        description: "Prove the active backlog limit remains enforced",
+        proposal_content: "# Blocked Backlog\n",
+      }),
+    ).rejects.toThrow("pending proposal limit");
+
+    await expect(
+      tool.execute("call-list-still-one-pending", { action: "list", status: "pending" }),
+    ).resolves.toMatchObject({
+      details: { proposals: [{ id: (pendingCandidate.details as { id: string }).id }] },
+    });
+  });
+
   it("restricts internal review runs to one pending proposal mutation", async () => {
     const workspaceDir = await tempDirs.make("openclaw-skill-workshop-review-");
     const proposalMutationBudget: SkillWorkshopProposalMutationBudget = { remaining: 1 };

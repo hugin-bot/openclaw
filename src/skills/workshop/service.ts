@@ -701,8 +701,7 @@ async function assertCanCreatePendingProposal(
   if (!manifest) {
     const proposals = (await listSkillProposals({ workspaceDir, env })).proposals;
     assertPendingProposalCountWithinLimit(
-      proposals.filter((entry) => entry.status === "pending" || entry.status === "quarantined")
-        .length,
+      proposals.filter((entry) => entry.status === "pending").length,
       config,
     );
     return;
@@ -710,7 +709,7 @@ async function assertCanCreatePendingProposal(
 
   let activeProposalCount = 0;
   for (const entry of manifest.proposals) {
-    if (entry.status !== "pending" && entry.status !== "quarantined") {
+    if (entry.status !== "pending") {
       continue;
     }
     const record = await readSkillProposalRecord(entry.id, proposalStoreOptions(env));
